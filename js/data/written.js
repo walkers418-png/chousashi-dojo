@@ -28,7 +28,25 @@ const _W_SHURUI = [
 function _wStruct(rng, kaisu) {
   const s = wgPick(rng, _W_STRUCT);
   const k = kaisu || wgPick(rng, _W_KAISU);
-  return { text: s.zai + wgPick(rng, s.yane) + k, kaisu: k };
+  return { text: s.zai + wgPick(rng, s.yane) + k, kaisu: k, zai: s.zai };
+}
+
+// 床面積をどの線で測るかは構造で決まる（講義「建物⑦」）。
+// 鉄骨造は被覆と壁の位置で変わるため、問題文にその事実まで書かないと解けない。
+function _wBasis(st) {
+  if (st.zai === "木造")
+    return { line: "柱の中心線", short: "柱芯", note: "建物は木造であり、記載の寸法は<b>柱の中心線（柱芯）</b>間の距離である。" };
+  const short = "壁芯";
+  if (/鉄骨/.test(st.zai))
+    return { line: "壁の中心線", short, note: `建物は${st.zai}で、<b>柱の外側に壁がある</b>。記載の寸法は<b>壁の中心線（壁芯）</b>間の距離である。` };
+  return { line: "壁の中心線", short, note: "記載の寸法は<b>壁の中心線（壁芯）</b>間の距離である。" };
+}
+
+// 区分建物は、与える寸法（壁芯）と求める面積（内法）の線が違うことを明記する。
+// 木造は一棟を柱の中心線で測るので、専有部分の壁芯と食い違わない前提を置く。
+function _wSenyuNote(st) {
+  const same = st.zai === "木造" ? "建物は木造で、壁は柱の中心に設けられており、<b>壁の中心線（壁芯）と柱の中心線（柱芯）は一致する</b>。" : _wBasis(st).note;
+  return same + "専有部分の寸法は<b>壁の中心線間の距離</b>で示している。専有部分の床面積は<b>壁の内側線（内法）</b>で求めること。";
 }
 
 // 最大公約数（敷地権の割合を約分するのに使う）
@@ -708,7 +726,7 @@ const WRITTEN = [
         statement:
           `<p><b>【事案】</b> ${owner}は、相互に<b>接続する</b>2筆の土地を1筆にまとめたいと考え、土地家屋調査士${shiho}に合筆の登記を依頼した。` +
           `2筆はいずれも<b>地目 ${chimoku}</b>、所有権登記名義人はいずれも${owner}であり、<b>所有権以外の権利に関する登記はない</b>。字も同一である。</p>` +
-          `<p class="small">甲土地: 所在 ${shozai}／地番 <b>${n1}番</b>／地目 ${chimoku}　　乙土地: 所在 ${shozai}／地番 <b>${n2}番</b>／地目 ${chimoku}（甲の南側に接続）</p>` +
+          `<p class="small">甲土地: 所在 ${shozai}／地番 <b>${n1}番</b>／地目 ${chimoku}／地積 ${wgChisekiText(gKou, chimoku)}㎡（登記記録）<br>乙土地: 所在 ${shozai}／地番 <b>${n2}番</b>／地目 ${chimoku}／地積 ${wgChisekiText(gOtsu, chimoku)}㎡（登記記録・甲の南側に接続）</p>` +
           `<p>※ 合筆の可否は不登法41条による。座標値は小数第2位まで、地積は規則100条による。</p>`,
         coords: wgCoordRows([
           ["A", sh.A, "甲・北西"],
@@ -720,7 +738,7 @@ const WRITTEN = [
         ]),
         tasks: [
           {
-            q: `甲土地（${n1}番）の地積を座標法で求めよ。`,
+            q: `甲土地（${n1}番）を座標法で求積し、登記記録の地積と一致することを確かめて、その地積を答えよ。`,
             unit: "㎡",
             answer: gKou,
             tol: 0.02,
@@ -728,7 +746,7 @@ const WRITTEN = [
             expl: `Ａ・Ｂ・Ｃ・Ｄは ${sh.h1}m×${sh.w}m ⟹ <b>${wgChisekiText(gKou, chimoku)}㎡</b>`,
           },
           {
-            q: `乙土地（${n2}番）の地積を求めよ。`,
+            q: `乙土地（${n2}番）も同様に求積し、地積を答えよ。`,
             unit: "㎡",
             answer: gOtsu,
             tol: 0.02,
@@ -943,15 +961,18 @@ const WRITTEN = [
       // 3筆目に制限事由を1つだけ仕込む（毎回どの事由かが変わる）
       const block = wgPick(rng, [
         {
-          text: `地目が<b>${wgPick(
+          chimoku: wgPick(
             rng,
             WG_CHIMOKU_COARSE.filter((c) => c !== chimoku),
-          )}</b>である`,
+          ),
+          owner: owner,
+          text: "",
           reason: "地目が相互に異なる土地であるため（法41条2号）",
           answer: ["地目が異なる", "地目が相互に異なる"],
         },
         {
-          text: `所有権登記名義人が<b>${wgPerson(rng)}</b>である`,
+          owner: wgPerson(rng),
+          text: "",
           reason: "所有権の登記名義人が相互に異なる土地であるため（法41条4号）",
           answer: [
             "所有権登記名義人が異なる",
@@ -960,7 +981,7 @@ const WRITTEN = [
           ],
         },
         {
-          text: "<b>抵当権の登記</b>がある",
+          text: "／<b>抵当権の登記がある</b>",
           reason:
             "所有権以外の権利に関する登記があるため（法41条6号。承役地の地役権等の例外を除く）",
           answer: [
@@ -970,7 +991,7 @@ const WRITTEN = [
           ],
         },
         {
-          text: "甲土地・乙土地と<b>接続していない</b>（離れている）",
+          text: "／甲土地・乙土地と<b>接続していない</b>（離れている）",
           reason: "相互に接続していない土地であるため（法41条1号）",
           answer: ["接続していない", "相互に接続していない"],
         },
@@ -983,9 +1004,9 @@ const WRITTEN = [
         chimoku: chimoku,
         statement:
           `<p><b>【事案】</b> ${owner}は、下記の3筆の土地をできる限り1筆にまとめたいと考え、土地家屋調査士${shiho}に相談した。</p>` +
-          `<p class="small">甲土地: 所在 ${shozai}／地番 <b>${n1}番</b>／地目 ${chimoku}／所有権登記名義人 ${owner}<br>` +
-          `乙土地: 所在 ${shozai}／地番 <b>${n2}番</b>／地目 ${chimoku}／所有権登記名義人 ${owner}（甲の南側に接続）<br>` +
-          `丙土地: 所在 ${shozai}／地番 <b>${n3}番</b>／${block.text}</p>` +
+          `<p class="small">甲土地: 所在 ${shozai}／地番 <b>${n1}番</b>／地目 ${chimoku}／地積 ${wgChisekiText(gKou, chimoku)}㎡（登記記録）／所有権登記名義人 ${owner}<br>` +
+          `乙土地: 所在 ${shozai}／地番 <b>${n2}番</b>／地目 ${chimoku}／地積 ${wgChisekiText(gOtsu, chimoku)}㎡／所有権登記名義人 ${owner}（甲の南側に接続）<br>` +
+          `丙土地: 所在 ${shozai}／地番 <b>${n3}番</b>／地目 ${block.chimoku || chimoku}／地積 ${wgChisekiText(wgChiseki(sh.areaKou * 0.8 + n3, block.chimoku || chimoku), block.chimoku || chimoku)}㎡／所有権登記名義人 ${block.owner || owner}${block.text}</p>` +
           `<p>甲土地・乙土地は相互に接続し、同一地目・同一所有者・同一字であり、所有権以外の権利に関する登記はない。</p>` +
           `<p>※ 合筆の可否は不登法41条による。地積は規則100条による。</p>`,
         coords: wgCoordRows([
@@ -1769,13 +1790,13 @@ const WRITTEN = [
           `<p><b>【事案】</b> ${owner}は、${shozai}${chiban}の土地上に建物を新築し、<b>${date.text}</b>に完成と同時に引渡しを受けた。` +
           `${owner}は土地家屋調査士${shiho}に登記の申請手続を依頼した。建物の概要は次のとおりである。</p>` +
           `<ul>` +
-          `<li>構成材料・屋根・階数: <b>${st.text}</b></li>` +
+          `<li>構造（構成材料・屋根・階数）: <b>${st.text}</b></li>` +
           `<li>1階: 奥行 ${d1.toFixed(2)}m × 間口 ${w1.toFixed(2)}m の長方形</li>` +
           `<li>2階: 奥行 ${d1.toFixed(2)}m × 間口 ${w2.toFixed(2)}m の長方形。ただし、その内部に<b>${fa.toFixed(2)}m × ${fb.toFixed(2)}m の吹抜け</b>がある。</li>` +
           `<li>2階の外側に<b>開放されたベランダ</b>（${vb.toFixed(2)}m × ${vw.toFixed(2)}m）がある。</li>` +
           `<li>用途: ${shu.desc}。</li>` +
           `</ul>` +
-          `<p>各寸法は<b>壁その他の区画の中心線</b>（壁芯）による（規則115条）。床面積は0.01㎡未満を切り捨てる。</p>`,
+          `<p>${_wBasis(st).note}床面積は0.01㎡未満を切り捨てる（規則115条）。</p>`,
         coords: [],
         tasks: [
           {
@@ -1784,7 +1805,7 @@ const WRITTEN = [
             answer: a1,
             tol: 0.005,
             pts: 3,
-            expl: `${d1.toFixed(2)}×${w1.toFixed(2)}=<b>${a1.toFixed(2)}㎡</b>（壁芯計算・規則115条）`,
+            expl: `${d1.toFixed(2)}×${w1.toFixed(2)}=<b>${a1.toFixed(2)}㎡</b>（${_wBasis(st).short}で計算・規則115条）`,
           },
           {
             q: "2階の床面積を求めよ。",
@@ -1910,7 +1931,7 @@ const WRITTEN = [
           `<li>増築部分（1階に接続）: 奥行 ${zd.toFixed(2)}m × 間口 ${zw.toFixed(2)}m</li>` +
           `<li>2階: 奥行 ${d1.toFixed(2)}m × 間口 ${w2.toFixed(2)}m（${a2.toFixed(2)}㎡。今回の工事による変更なし）</li>` +
           `</ul>` +
-          `<p>各寸法は壁芯による（規則115条）。この増築による建物の表題部の変更の登記（法51条）について検討せよ。</p>`,
+          `<p>増築部分の構成材料・屋根は既存部分と同じである。${_wBasis(st).note}この増築による建物の表題部の変更の登記（法51条）について検討せよ。</p>`,
         coords: [],
         tasks: [
           {
@@ -1919,7 +1940,7 @@ const WRITTEN = [
             answer: za,
             tol: 0.005,
             pts: 3,
-            expl: `${zd.toFixed(2)}×${zw.toFixed(2)}=<b>${za.toFixed(2)}㎡</b>（壁芯計算）`,
+            expl: `${zd.toFixed(2)}×${zw.toFixed(2)}=<b>${za.toFixed(2)}㎡</b>（${_wBasis(st).short}で計算）`,
           },
           {
             q: "増築後の1階の床面積を求めよ。",
@@ -2032,7 +2053,7 @@ const WRITTEN = [
         shiho: shiho,
         statement:
           `<p><b>【事案】</b> ${owner}が所有する登記済みの建物は、<b>主たる建物（${shu.name}）</b>と<b>附属建物（${fu}）</b>から成る。` +
-          `${owner}は、附属建物を主たる建物から切り離して<b>別個独立の一個の建物</b>としたいと考え、土地家屋調査士${shiho}に登記の申請手続を依頼した。各寸法は壁芯による。</p>` +
+          `${owner}は、附属建物を主たる建物から切り離して<b>別個独立の一個の建物</b>としたいと考え、土地家屋調査士${shiho}に登記の申請手続を依頼した。${_wBasis(st).note}</p>` +
           `<ul>` +
           `<li>主たる建物（${shu.name}）: ${st.text}、奥行 ${md.toFixed(2)}m × 間口 ${mw.toFixed(2)}m</li>` +
           `<li>附属建物（${fu}）: ${st.text}、奥行 ${fd.toFixed(2)}m × 間口 ${fw.toFixed(2)}m</li>` +
@@ -2147,7 +2168,7 @@ const WRITTEN = [
         figureChecks: [],
         statement:
           `<p><b>【事案】</b> ${owner}が所有する登記済みの建物（<b>${st.text}${shu.name}</b>、1階・2階とも 奥行 ${d1.toFixed(2)}m × 間口 ${w1.toFixed(2)}m）を取り壊し、` +
-          `<b>${date.text}</b>に取壊しが完了した。${owner}は土地家屋調査士${shiho}に登記の申請手続を依頼した。各寸法は壁芯による。</p>` +
+          `<b>${date.text}</b>に取壊しが完了した。${owner}は土地家屋調査士${shiho}に登記の申請手続を依頼した。${_wBasis(st).note}</p>` +
           `<p>建物の滅失の登記（法57条）について検討せよ。</p>`,
         coords: [],
         tasks: [
@@ -2260,7 +2281,7 @@ const WRITTEN = [
           `<li>② 附属建物（${fu}）を主たる建物から切り離し、<b>別個独立の一個の建物</b>としたい。</li>` +
           `</ul>` +
           `<p class="small">主たる建物: 奥行 ${md.toFixed(2)}m × 間口 ${mw.toFixed(2)}m（${ma.toFixed(2)}㎡）／附属建物: 奥行 ${fd.toFixed(2)}m × 間口 ${fw.toFixed(2)}m（${fa.toFixed(2)}㎡）</p>` +
-          `<p>各寸法は壁芯による（規則115条）。<b>①と②を何件の申請情報で申請すべきか</b>も検討せよ。</p>`,
+          `<p>附属建物の構造は主たる建物と同じ${st.text}であり、増築部分の構成材料・屋根も主たる建物と同じである。${_wBasis(st).note}<b>①と②を何件の申請情報で申請すべきか</b>も検討せよ。</p>`,
         coords: [],
         tasks: [
           {
@@ -2402,8 +2423,9 @@ const WRITTEN = [
           `<li>一棟の建物の各階: <b>壁芯</b>で 奥行 ${od.toFixed(2)}m × 間口 ${ow.toFixed(2)}m</li>` +
           `<li>専有部分101号: <b>壁芯で 奥行 ${sd.toFixed(2)}m × 間口 ${sw.toFixed(2)}m</b>。周囲の壁の厚さは一様に ${t.toFixed(2)}m（壁芯から内側へ各 ${(t / 2).toFixed(2)}m）。</li>` +
           `<li>敷地利用権: <b>所有権</b>。規約による分離処分可能の定めはない。</li>` +
+          `<li>専有部分の種類はいずれも<b>居宅</b>。各専有部分は1つの階にあり、構成材料は一棟の建物と同じである。</li>` +
           `</ul>` +
-          `<p>床面積は規則115条による（0.01㎡未満切捨て）。</p>`,
+          `<p>${_wSenyuNote(st)}床面積は0.01㎡未満を切り捨てる（規則115条）。</p>`,
         coords: [],
         tasks: [
           {
@@ -2412,7 +2434,7 @@ const WRITTEN = [
             answer: oneFloor,
             tol: 0.005,
             pts: 3,
-            expl: `一棟の建物は<b>壁芯</b>計算: ${od.toFixed(2)}×${ow.toFixed(2)}=<b>${oneFloor.toFixed(2)}㎡</b>`,
+            expl: `一棟の建物は<b>${_wBasis(st).short}</b>で計算: ${od.toFixed(2)}×${ow.toFixed(2)}=<b>${oneFloor.toFixed(2)}㎡</b>`,
           },
           {
             q: "専有部分101号の床面積を求めよ。",
@@ -2469,7 +2491,7 @@ const WRITTEN = [
           areaLabels: [
             {
               at: [-od * 0.85, ow * 0.5],
-              text: `一棟 ${od.toFixed(2)}×${ow.toFixed(2)}（壁芯）`,
+              text: `一棟 ${od.toFixed(2)}×${ow.toFixed(2)}（${_wBasis(st).short}）`,
             },
             {
               at: [-1 - sd / 2, 1 + sw * 0.45],
@@ -2524,7 +2546,8 @@ const WRITTEN = [
           `<li>102号: <b>壁芯で 奥行 ${d2.toFixed(2)}m × 間口 ${w2.toFixed(2)}m</b></li>` +
           `<li>周囲の壁の厚さはいずれも一様に ${t.toFixed(2)}m（壁芯から内側へ各 ${(t / 2).toFixed(2)}m）</li>` +
           `<li>敷地権の割合は、各専有部分の<b>床面積の割合</b>による。</li>` +
-          `</ul>`,
+          `</ul>` +
+          `<p>専有部分の種類はいずれも<b>居宅</b>で、構成材料は一棟の建物と同じ、各専有部分は1つの階にある。${_wSenyuNote(st)}</p>`,
         coords: [],
         tasks: [
           {
@@ -2636,11 +2659,12 @@ const WRITTEN = [
         shiho: shiho,
         statement:
           `<p><b>【事案】</b> ${owner}が所有する登記済みの建物（<b>${st.text}</b>の共同住宅）は、各階が構造上・利用上独立している。` +
-          `${owner}は、これを<b>各階ごとの専有部分（101号・102号の2戸）に区分する登記</b>を申請したいと考え、土地家屋調査士${shiho}に依頼した。各寸法は壁芯による。</p>` +
+          `${owner}は、これを<b>各階ごとの専有部分（101号・102号の2戸）に区分する登記</b>を申請したいと考え、土地家屋調査士${shiho}に依頼した。専有部分の種類はいずれも<b>居宅</b>で、構成材料は一棟の建物と同じ、各専有部分は1つの階にある。</p>` +
           `<ul>` +
           `<li>一棟の建物（各階）: 壁芯で 奥行 ${od.toFixed(2)}m × 間口 ${ow.toFixed(2)}m</li>` +
           `<li>専有部分101号・102号: いずれも<b>壁芯で 奥行 ${sd.toFixed(2)}m × 間口 ${sw.toFixed(2)}m</b>。周囲の壁の厚さは一様に ${t.toFixed(2)}m（壁芯から内側へ各 ${(t / 2).toFixed(2)}m）。</li>` +
           `</ul>` +
+          `<p>${_wSenyuNote(st)}</p>` +
           `<p>建物の区分の登記（法54条1項2号）について検討せよ。</p>`,
         coords: [],
         tasks: [
@@ -2650,7 +2674,7 @@ const WRITTEN = [
             answer: oneFloor,
             tol: 0.005,
             pts: 3,
-            expl: `一棟の建物は<b>壁芯</b>計算: ${od.toFixed(2)}×${ow.toFixed(2)}=<b>${oneFloor.toFixed(2)}㎡</b>`,
+            expl: `一棟の建物は<b>${_wBasis(st).short}</b>で計算: ${od.toFixed(2)}×${ow.toFixed(2)}=<b>${oneFloor.toFixed(2)}㎡</b>`,
           },
           {
             q: "専有部分101号の床面積を求めよ。",
@@ -2786,6 +2810,7 @@ const WRITTEN = [
           `<tr><td>${base}番の2</td><td>${a2.toFixed(2)}㎡</td><td>${f2.text}</td></tr></table>` +
           `<p class="small">各専有部分: 奥行 ${depth.toFixed(2)}m ／ ${base}番の1の間口 ${w1.toFixed(2)}m ／ ${base}番の2の間口 ${w2.toFixed(2)}m ` +
           `（いずれも<b>内法</b>・規則115条）。両者を隔てる隔壁の厚さは ${kabe.toFixed(2)}m である。</p>` +
+          `<p>一棟の建物の構造は<b>鉄筋コンクリート造陸屋根4階建</b>である。${base}番の1及び${base}番の2の種類はいずれも<b>居宅</b>で、同じ階にあり、構成材料は一棟の建物と同じである。</p>` +
           `<p>敷地権の割合は、いずれも一棟の建物の専有部分の床面積の合計 ${totalSenyu} を分母とする割合で登記されている。</p>`,
         coords: [],
         tasks: [
@@ -2983,13 +3008,14 @@ const WRITTEN = [
         shozai: shozai,
         date: date,
         statement:
-          `<p><b>【事案】</b> ${shozai}に所在する次の3個の建物は、いずれも${st.text}で、互いに接続している。` +
+          `<p><b>【事案】</b> ${shozai}に所在する次の3個の建物は、いずれも種類は<b>${_W_SHURUI[base % _W_SHURUI.length].name}</b>、構造は<b>${st.text}</b>で、互いに接続している。` +
           `${owner}は、これらをできる限り1個の建物にまとめたいと考え、${date.text}、土地家屋調査士${shiho}に相談した。</p>` +
           `<table class="simple"><tr><th>建物</th><th>家屋番号</th><th>床面積</th><th>登記の状況</th></tr>` +
           `<tr><td>甲建物</td><td>${base}番1</td><td>${kou.a.toFixed(2)}㎡</td><td>${owner}を所有権の登記名義人とする所有権の登記がある</td></tr>` +
           `<tr><td>乙建物</td><td>${base}番2</td><td>${otsu.a.toFixed(2)}㎡</td><td>${owner}を所有権の登記名義人とする所有権の登記がある</td></tr>` +
           `<tr><td>丙建物</td><td>${base}番3</td><td>${hei.a.toFixed(2)}㎡</td><td>${seigen.note}</td></tr></table>` +
-          `<p class="small">甲: 奥行 ${kou.d.toFixed(2)}m × 間口 ${kou.w.toFixed(2)}m ／ 乙: 奥行 ${otsu.d.toFixed(2)}m × 間口 ${otsu.w.toFixed(2)}m ／ 丙: 奥行 ${hei.d.toFixed(2)}m × 間口 ${hei.w.toFixed(2)}m（壁芯）</p>` +
+          `<p class="small">甲: 奥行 ${kou.d.toFixed(2)}m × 間口 ${kou.w.toFixed(2)}m ／ 乙: 奥行 ${otsu.d.toFixed(2)}m × 間口 ${otsu.w.toFixed(2)}m ／ 丙: 奥行 ${hei.d.toFixed(2)}m × 間口 ${hei.w.toFixed(2)}m</p>` +
+          `<p>${_wBasis(st).note}</p>` +
           `<p>甲建物を主である建物とし、合併できる建物のみを<b>附属建物</b>とする合併の登記を申請する。</p>`,
         coords: [],
         tasks: [
@@ -3357,7 +3383,8 @@ const WRITTEN = [
           `<tr><td>甲建物</td><td><b>所有権の登記がある</b></td><td>${ownerA}</td><td>${shuA.name}・${st.text}</td><td>${areaA.toFixed(2)}㎡</td><td>${kaA.toLocaleString("en-US")}万円</td></tr>` +
           `<tr><td>乙建物</td><td>表題登記のみ</td><td>${ownerB}</td><td>${shuB.name}・${st.text}</td><td>${areaB.toFixed(2)}㎡</td><td>${kaB.toLocaleString("en-US")}万円</td></tr></table>` +
           `<p class="small">甲建物: 奥行 ${ad.toFixed(2)}m × 間口 ${aw.toFixed(2)}m ／ 乙建物: 奥行 ${bd.toFixed(2)}m × 間口 ${bw.toFixed(2)}m ／ ` +
-          `増築した接続部分: 奥行 ${cd.toFixed(2)}m × 間口 ${cw.toFixed(2)}m（いずれも壁芯・規則115条）</p>` +
+          `増築した接続部分: 奥行 ${cd.toFixed(2)}m × 間口 ${cw.toFixed(2)}m</p>` +
+          `<p>接続部分の構成材料・屋根は甲建物及び乙建物と同じである。${_wBasis(st).note}</p>` +
           `<p>甲建物についての所有権の登記は、合体前の<b>${dHozon.text}</b>に既にされている。合体後の建物の持分は、` +
           `<b>合体前の各建物の価額の割合</b>によるものとする。<b>何件の申請情報で、どのような登記を申請すべきか</b>も検討せよ。</p>`,
         coords: [],
@@ -3690,10 +3717,12 @@ const WRITTEN = [
           `<p>${date.text}、区分所有者の集会において<b>${heya}号室を共用部分とする規約が設定</b>された。` +
           `所有権の登記名義人${owner}は、土地家屋調査士${shiho}に必要な登記の申請手続を依頼した。</p>` +
           `<ul>` +
-          `<li>${heya}号室の<b>壁芯</b>の内のり寸法: 奥行 <b>${d.toFixed(2)}m</b> × 間口 <b>${w.toFixed(2)}m</b></li>` +
+          `<li>一棟の建物の構造: <b>鉄筋コンクリート造陸屋根${kai}階建</b>。${heya}号室の種類は<b>${yoto.name}</b>で、構成材料は一棟の建物と同じ、1つの階にある。</li>` +
+          `<li>${heya}号室の<b>壁の中心線間（壁芯）</b>の寸法: 奥行 <b>${d.toFixed(2)}m</b> × 間口 <b>${w.toFixed(2)}m</b></li>` +
           `<li>周囲の壁の厚さは一様に <b>${t.toFixed(2)}m</b>（壁芯から内側へ各 ${(t / 2).toFixed(2)}m）</li>` +
           `<li>床面積は規則115条による（0.01㎡未満切捨て）</li>` +
-          `</ul>`,
+          `</ul>` +
+          `<p>専有部分の寸法は<b>壁の中心線間の距離</b>で示している。専有部分の床面積は<b>壁の内側線（内法）</b>で求めること。</p>`,
         coords: [],
         tasks: [
           {
@@ -3838,7 +3867,8 @@ const WRITTEN = [
         statement:
           `<p><b>【事案】</b> ${corp}は、${shozai}<b>${chiban1.text}</b>の土地（地目 宅地・地積 ${area1.toFixed(2)}㎡・所有権）の上に、` +
           `<b>${st.text}</b>の共同住宅を新築した。専有部分は<b>3戸</b>で、いずれも構造上・利用上の独立性を備える。</p>` +
-          `<p>あわせて、これに隣接する<b>${chiban2.text}</b>の土地（地積 ${area2.toFixed(2)}㎡・所有権）を区分所有者が建物と一体として${yoto2}に使用するため、` +
+          `<p>専有部分の種類はいずれも<b>居宅</b>で、構成材料は一棟の建物と同じ、各専有部分は1つの階にある。${_wSenyuNote(st)}</p>` +
+          `<p>あわせて、これに隣接する<b>${chiban2.text}</b>の土地（地目 宅地・地積 ${area2.toFixed(2)}㎡・所有権）を区分所有者が建物と一体として${yoto2}に使用するため、` +
           `${date.text}、<b>規約により建物の敷地とする旨を定めた</b>。${corp}は土地家屋調査士${shiho}に登記の申請手続を依頼した。</p>` +
           `<ul>` +
           rooms
@@ -3971,9 +4001,11 @@ const WRITTEN = [
           `<p>${date.text}、<b>乙区分建物のみを取り壊した</b>。これにより一棟の建物には甲区分建物だけが残り、` +
           `甲は<b>区分建物でない建物</b>となった。${owner}は土地家屋調査士${shiho}に必要な登記の申請手続を依頼した。</p>` +
           `<ul>` +
+          `<li>一棟の建物の構造: <b>鉄筋コンクリート造陸屋根平家建</b>。甲・乙の種類はいずれも<b>居宅</b>で、構成材料は一棟の建物と同じである。甲が区分建物でなくなった後の建物の構造も、鉄筋コンクリート造陸屋根平家建である。</li>` +
+          `<li>専有部分の床面積は<b>壁の内側線（内法）</b>による。</li>` +
           `<li>甲の<b>壁芯</b>寸法: 奥行 <b>${kd.toFixed(2)}m</b> × 間口 <b>${kw.toFixed(2)}m</b></li>` +
           `<li>乙の<b>壁芯</b>寸法: 奥行 <b>${od.toFixed(2)}m</b> × 間口 <b>${ow.toFixed(2)}m</b></li>` +
-          `<li>壁の厚さは一様に <b>${t.toFixed(2)}m</b>（壁芯から内側へ各 ${(t / 2).toFixed(2)}m）</li>` +
+          `<li>壁の厚さは一様に <b>${t.toFixed(2)}m</b>（壁芯から内側へ各 ${(t / 2).toFixed(2)}m）。壁芯の寸法は<b>壁の中心線</b>間の距離である。</li>` +
           `<li>床面積は規則115条による（0.01㎡未満切捨て）</li>` +
           `</ul>`,
         coords: [],
@@ -4125,6 +4157,7 @@ const WRITTEN = [
         statement:
           `<p><b>【事案】</b> ${corp}は、${shozai}<b>${chiban.text}</b>の土地（所有権・更地）の上に<b>${st.text}</b>の建物を新築した。` +
           `専有部分は<b>3戸</b>で、いずれも構造上・利用上の独立性を備える。</p>` +
+          `<p>専有部分の種類は、${bunri.name}号が<b>${yoto}</b>、他の2戸が<b>居宅</b>で、構成材料は一棟の建物と同じ、各専有部分は1つの階にある。${_wSenyuNote(st)}</p>` +
           `<p>${date.text}、<b>${bunri.name}号（${yoto}）についてのみ</b>、区分所有法22条1項ただし書の規約における別段の定め` +
           `（<b>分離処分可能規約</b>）が設定された。これにより${bunri.name}号については、${corp}が有する敷地の所有権は<b>敷地権とならない</b>。` +
           `${corp}は土地家屋調査士${shiho}に登記の申請手続を依頼した。</p>` +

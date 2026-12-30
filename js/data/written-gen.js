@@ -539,6 +539,22 @@ function wgSupplementFacts(tpl, b, rng) {
     items.push(
       `土地家屋調査士${shiho}は、現地で各専有部分の位置と壁の厚さを確認した。`,
     );
+  // 申請書に書く所在・地番・家屋番号。事案にない問題だけ、表示として補う。
+  // 乱数は他の補足事項の後で引くので、従来の内容は変わらない。
+  if (["W04", "W06", "W09", "W10", "W12", "W14", "W20", "W26", "W28"].indexOf(id) >= 0) {
+    const place = b.shozai || wgShozai(rng);
+    const no = wgInt(rng, 3, 90);
+    let text;
+    if (id === "W04" || id === "W10")
+      text = `建物の敷地は、${place}${no}番の土地である（地目 宅地）。`;
+    else if (id === "W26")
+      text = `一棟の建物の所在は${place}${no}番地であり、対象となる区分建物の家屋番号は${no}番の1である。`;
+    else if (id === "W28")
+      text = `一棟の建物の所在は${place}${no}番地であり、甲区分建物の家屋番号は${no}番の1、乙区分建物の家屋番号は${no}番の2である。`;
+    else
+      text = `建物の登記記録の表題部には、所在 ${place}${no}番地、家屋番号 ${no}番 が記録されている。`;
+    items.unshift(text);
+  }
   return items.concat(common.slice(0, 3));
 }
 
