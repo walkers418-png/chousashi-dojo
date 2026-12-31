@@ -4754,6 +4754,9 @@ function renderProgress() {
       gotoTab("quiz");
       startMix(over.slice(0, 20));
     });
+  // ai.js は任意の機能。読み込めていなくても進捗画面は動く
+  if (typeof AiTeacher !== "undefined")
+    document.getElementById("view").append(AiTeacher.settingsCard());
 }
 
 // ─────────── スワイプ操作（右で戻る・左で進む） ───────────

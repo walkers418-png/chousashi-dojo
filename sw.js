@@ -1,11 +1,12 @@
 // オフライン対応 Service Worker
-const CACHE = "chousashi-dojo-v125";
+const CACHE = "chousashi-dojo-v126";
 const ASSETS = [
   "./",
   "./index.html",
   "./css/style.css",
   "./manifest.json",
   "./js/app.js",
+  "./js/ai.js",
   "./js/store.js",
   "./js/math.js",
   "./js/calc.js",

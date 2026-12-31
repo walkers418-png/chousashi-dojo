@@ -12,11 +12,12 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=125">
+<link rel="stylesheet" href="css/style.css?v=126">
 </head>
 <body>
 <header id="appHeader">
   <h1>調査士道場</h1>
+  <button id="aiBtn" class="ai-open" hidden>🤖 AIに質問</button>
   <span id="streakBadge" class="streak">🔥 0日</span>
 </header>
 
@@ -32,25 +33,26 @@
 </nav>
 
 <!-- math.js はデータファイル内で数式を組み立てるので、データより先に読み込む -->
-<script src="js/math.js?v=125"></script>
-<script src="js/data/schedule.js?v=125"></script>
-<script src="js/data/lectures.js?v=125"></script>
-<script src="js/data/questions.js?v=125"></script>
-<script src="js/data/flash.js?v=125"></script>
-<script src="js/data/written-gen.js?v=125"></script>
-<script src="js/data/written.js?v=125"></script>
-<script src="js/data/exam-types.js?v=125"></script>
-<script src="js/data/calc-guide.js?v=125"></script>
-<script src="js/data/calc-anim.js?v=125"></script>
-<script src="js/data/importance.js?v=125"></script>
-<script src="js/data/articles.js?v=125"></script>
-<script src="js/data/patterns.js?v=125"></script>
-<script src="js/data/appforms.js?v=125"></script>
-<script src="js/data/topics.js?v=125"></script>
-<script src="js/data/topic-map.js?v=125"></script>
-<script src="js/store.js?v=125"></script>
-<script src="js/calc.js?v=125"></script>
-<script src="js/app.js?v=125"></script>
+<script src="js/math.js?v=126"></script>
+<script src="js/data/schedule.js?v=126"></script>
+<script src="js/data/lectures.js?v=126"></script>
+<script src="js/data/questions.js?v=126"></script>
+<script src="js/data/flash.js?v=126"></script>
+<script src="js/data/written-gen.js?v=126"></script>
+<script src="js/data/written.js?v=126"></script>
+<script src="js/data/exam-types.js?v=126"></script>
+<script src="js/data/calc-guide.js?v=126"></script>
+<script src="js/data/calc-anim.js?v=126"></script>
+<script src="js/data/importance.js?v=126"></script>
+<script src="js/data/articles.js?v=126"></script>
+<script src="js/data/patterns.js?v=126"></script>
+<script src="js/data/appforms.js?v=126"></script>
+<script src="js/data/topics.js?v=126"></script>
+<script src="js/data/topic-map.js?v=126"></script>
+<script src="js/store.js?v=126"></script>
+<script src="js/calc.js?v=126"></script>
+<script src="js/app.js?v=126"></script>
+<script src="js/ai.js?v=126"></script>
 <script>
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
 </script>
