@@ -638,6 +638,8 @@ function lecturesOfCat(cat) {
     .map((x) => x.l);
 }
 
+let lectureQuery = ""; // 講義を開いて戻っても検索結果が消えないようにする
+
 function renderLectureList() {
   const cats = [...new Set(LECTURES.map((l) => l.cat))];
   const browseHtml =
@@ -664,7 +666,12 @@ function renderLectureList() {
     <p class="muted small" style="margin:6px 4px 12px">${impBadge(5)} は重要度（過去問ウェイト・★5が最優先）。本文中の<span class="artlink">青い条文</span>をタップすると全文が吹き出しで出ます。</p>
     <div id="lecBrowse">${browseHtml}</div>`;
   const si = document.getElementById("globalSearch");
-  si.addEventListener("input", () => renderSearchResults(si.value));
+  si.value = lectureQuery;
+  if (lectureQuery) renderSearchResults(lectureQuery);
+  si.addEventListener("input", () => {
+    lectureQuery = si.value;
+    renderSearchResults(si.value);
+  });
   view
     .querySelector("[data-patopen]")
     .addEventListener("click", renderPatternList);
