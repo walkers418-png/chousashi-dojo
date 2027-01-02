@@ -1291,13 +1291,16 @@ function contrastCard(id) {
   // 同じ対が複数の論点から出ることがあるので、相手の論点IDで重複を除く
   const seen = new Set(mine);
   const rows = [];
+  // sub の付いた対は、2件の枠から主な対を押し出さないよう後ろに回す
+  const extra = [];
   for (const tid of mine) {
     const t = TOPICS[tid];
     if (!t) continue;
     for (const c of t.contrast || []) {
       if (seen.has(c.with) || !TOPICS[c.with]) continue;
       seen.add(c.with);
-      rows.push({ from: t.name, to: TOPICS[c.with].name, axis: c.axis });
+      const row = { from: t.name, to: TOPICS[c.with].name, axis: c.axis };
+      (c.sub ? extra : rows).push(row);
     }
   }
   // 対比の相手が全部その項目自身の論点だったとき（例: 持分と敷地権の割合を
@@ -1317,6 +1320,7 @@ function contrastCard(id) {
       }
     }
   }
+  rows.push(...extra);
   if (!rows.length) return "";
 
   // 出しすぎると読まれない。2件までに絞る
